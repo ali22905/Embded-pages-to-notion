@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XPath Context Simulator</title>
+<style>
+:root { color-scheme: light dark; --bg:#fff; --fg:#222; --muted:#64748b; --panel:#f5f7fa; --line:#d5dbe4; --blue:#2563eb; --green:#15803d; }
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--fg:#ededed;--muted:#a1a1aa;--panel:#252525;--line:#454545;--blue:#60a5fa;--green:#4ade80}}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif} main{max-width:740px;margin:auto;padding:20px} h1{font-size:23px;margin:0 0 5px} p{margin:0 0 18px;color:var(--muted)} fieldset{border:0;padding:0;margin:0 0 17px} legend,.label{font-weight:600;display:block;margin-bottom:8px} .options{display:flex;flex-wrap:wrap;gap:8px 18px} label{cursor:pointer} input{accent-color:var(--blue)} select{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)} svg{display:block;width:100%;height:auto;margin:15px 0 4px} .edge{stroke:var(--muted);stroke-opacity:.55;stroke-width:1.5;fill:none} .node{fill:var(--panel);stroke:var(--muted);stroke-width:1;rx:7} .node.context{stroke:var(--blue);stroke-width:3} .node.match{fill:var(--green);stroke:var(--green)} .node.context.match{stroke:var(--blue);stroke-width:3} .node-label{fill:var(--fg);font-size:13px;text-anchor:middle;dominant-baseline:middle;pointer-events:none} .node-label.match{fill:white}@media(prefers-color-scheme:dark){.node-label.match{fill:#052e16}} .legend{display:flex;flex-wrap:wrap;gap:16px;margin:10px 0;font-size:13px;color:var(--muted)} .swatch{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}.context-key{border:2px solid var(--blue)}.match-key{background:var(--green)} .result{background:var(--panel);padding:14px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere} .small{font-size:13px;color:var(--muted);margin-top:5px} code{font-family:ui-monospace,monospace} details{margin-top:15px} pre{padding:12px;background:var(--panel);border-radius:8px;overflow:auto} summary{cursor:pointer;color:var(--muted)}
+</style>
+</head>
+<body><main>
+<h1>XPath context simulator</h1><p>Change the context node and XPath expression to see which nodes are selected.</p>
+<fieldset><legend>Current context node</legend><div class="options"><label><input type="radio" name="context" value="document" checked> Document root</label><label><input type="radio" name="context" value="sales"> sales</label><label><input type="radio" name="context" value="c1"> First customer</label></div></fieldset>
+<label class="label" for="path">XPath expression</label><select id="path"></select>
+<svg id="tree" viewBox="0 0 540 286" role="img" aria-label="XML tree showing the current context and matching nodes"></svg>
+<div class="legend"><span><i class="swatch context-key"></i>Context node</span><span><i class="swatch match-key"></i>Selected nodes</span></div>
+<div class="result" aria-live="polite"><strong>Result:</strong> <span id="result"></span><div class="small" id="count"></div><div class="small" id="explanation"></div></div>
+<details><summary>View the simplified XML document</summary><pre><code id="source"></code></pre></details>
+</main><script>
+'use strict';
+const xml = `<sales>
+    <customer custid="100">
+        <name>Max</name>
+        <ord ordid="606"/>
+    </customer>
+    <customer custid="101">
+        <name>Ahmed</name>
+        <ord ordid="610"/>
+    </customer>
+    <product>
+        <price>500</price>
+    </product>
+</sales>`;
+const doc = new DOMParser().parseFromString(xml,'application/xml');
+const sales = doc.documentElement;
+const [c1,c2,p1] = sales.children;
+const nodes = [
+ {id:'document', name:'Document', el:doc,x:270,y:25,w:132},
+ {id:'sales',name:'sales',el:sales,parent:'document',x:270,y:85,w:92},
+ {id:'c1',name:'customer',el:c1,parent:'sales',x:95,y:155,w:120},
+ {id:'c2',name:'customer',el:c2,parent:'sales',x:270,y:155,w:120},
+ {id:'p1',name:'product',el:p1,parent:'sales',x:445,y:155,w:100},
+ {id:'n1',name:'name',el:c1.children[0],parent:'c1',x:45,y:230,w:74},
+ {id:'o1',name:'ord',el:c1.children[1],parent:'c1',x:145,y:230,w:74},
+ {id:'n2',name:'name',el:c2.children[0],parent:'c2',x:230,y:230,w:74},
+ {id:'o2',name:'ord',el:c2.children[1],parent:'c2',x:310,y:230,w:74},
+ {id:'pr',name:'price',el:p1.children[0],parent:'p1',x:445,y:230,w:80}
+];
+const choices=['customer','/sales/customer','name','customer/name','*','/sales/*','.','..','ord'];
+const path=document.getElementById('path');
+for(const value of choices){const option=document.createElement('option');option.value=value;option.textContent=value;path.append(option)}
+document.getElementById('source').textContent=xml;
+const svg=document.getElementById('tree');
+const ns='http://www.w3.org/2000/svg';
+function shape(tag,attrs){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;}
+for(const n of nodes){if(!n.parent)continue;const p=nodes.find(x=>x.id===n.parent);const middle=(p.y+n.y)/2;svg.append(shape('path',{d:`M${p.x} ${p.y+17} V${middle} H${n.x} V${n.y-17}`,class:'edge'}));}
+for(const n of nodes){n.rect=shape('rect',{x:n.x-n.w/2,y:n.y-17,width:n.w,height:34,class:'node'});n.text=shape('text',{x:n.x,y:n.y,class:'node-label'});n.text.textContent=n.name;svg.append(n.rect,n.text);}
+function update(){const id=document.querySelector('input[name="context"]:checked').value;const context=nodes.find(n=>n.id===id);const expr=path.value;const res=doc.evaluate(expr,context.el,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);const selected=new Set();for(let i=0;i<res.snapshotLength;i++)selected.add(res.snapshotItem(i));for(const n of nodes){const match=selected.has(n.el);n.rect.classList.toggle('match',match);n.rect.classList.toggle('context',n===context);n.text.classList.toggle('match',match);}const matched=nodes.filter(n=>selected.has(n.el));document.getElementById('result').textContent=matched.length?matched.map(n=>n.name).join(', '):'No matching nodes';document.getElementById('count').textContent=`${res.snapshotLength} matching ${res.snapshotLength===1?'node':'nodes'} in this simplified tree.`;document.getElementById('explanation').textContent=expr.startsWith('/')?'Absolute path: starts at the document root.':expr==='.'?'Selects the current context node.':expr==='..'?'Selects the parent of the context node.':'Relative path: starts from the selected context node.';}
+path.addEventListener('change',update);document.querySelectorAll('input[name="context"]').forEach(el=>el.addEventListener('change',update));update();
+</script></body></html>

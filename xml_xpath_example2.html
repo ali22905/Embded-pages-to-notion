@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XPath – What does each expression select?</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#222;--muted:#64748b;--panel:#f5f7fa;--line:#d5dbe4;--blue:#2563eb;--green:#15803d;--highlight:#ecfdf3;--greenline:#86c9a0}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--fg:#ededed;--muted:#a1a1aa;--panel:#252525;--line:#454545;--blue:#60a5fa;--green:#4ade80;--highlight:#153322;--greenline:#366a48}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}main{max-width:740px;margin:auto;padding:20px}h1{font-size:23px;margin:0 0 5px}p{margin:0 0 16px;color:var(--muted)}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:13px;margin:0 0 18px}.choices{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px}.choices button{flex:1;min-width:65px;font:600 14px ui-monospace,monospace;white-space:nowrap;cursor:pointer;background:transparent;color:var(--fg);border:1px solid transparent;border-radius:6px;padding:9px 5px}.choices button[aria-pressed=true]{background:var(--bg);border-color:var(--blue);color:var(--blue)}button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.node{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid transparent;border-radius:8px;margin:4px 0;min-height:60px}.node.match{background:var(--highlight);border-color:var(--greenline)}.mark{width:20px;height:20px;border:1.5px solid var(--muted);border-radius:50%;display:grid;place-items:center;flex:none;color:transparent;font-size:13px;font-weight:bold}.match .mark{border-color:var(--green);color:var(--green)}.node code{font-size:14px;overflow-wrap:anywhere}.type,.note{font-size:13px;color:var(--muted)}.result{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin:15px 0 10px}.result p{margin:3px 0 0;color:var(--fg)}.note{margin:0} .context{color:var(--blue);font-weight:600} .label{font-weight:600}
+</style>
+</head>
+<body><main>
+<h1>What does each expression select?</h1>
+<p>Choose an XPath expression and see which nodes it selects from the customer element.</p>
+<pre id="source"></pre>
+<div>Context node: <code class="context">customer</code></div>
+<div class="label" style="margin-top:12px">XPath expression</div>
+<div class="choices" role="group" aria-label="XPath expression">
+<button type="button" aria-pressed="true" data-path="*">*</button>
+<button type="button" aria-pressed="false" data-path="node()">node()</button>
+<button type="button" aria-pressed="false" data-path="@*">@*</button>
+<button type="button" aria-pressed="false" data-path="text()">text()</button>
+<button type="button" aria-pressed="false" data-path="comment()">comment()</button>
+</div>
+<div id="nodes"></div>
+<div class="result" aria-live="polite"><strong id="count"></strong><p id="explanation"></p></div>
+<p class="note">Whitespace / indentation is grouped into one row for clarity. This example preserves whitespace: there are four separate whitespace text nodes. Attributes belong to an element but are not its child nodes.</p>
+</main>
+<script>
+'use strict';
+const xml = `<customer custid="100">
+    <name>Max</name>
+    <!-- Customer information -->
+    <city>Linz</city>
+</customer>`;
+const doc = new DOMParser().parseFromString(xml,'application/xml');
+const customer=doc.documentElement;
+document.getElementById('source').textContent=xml;
+const children=[...customer.childNodes];
+const groups=[
+ {label:'custid="100"',type:'Attribute',nodes:[customer.getAttributeNode('custid')]},
+ {label:'Whitespace / indentation',type:'Text nodes (grouped)',nodes:children.filter(n=>n.nodeType===3)},
+ {label:'<name>Max</name>',type:'Element',nodes:[customer.children[0]]},
+ {label:'<!-- Customer information -->',type:'Comment',nodes:children.filter(n=>n.nodeType===8)},
+ {label:'<city>Linz</city>',type:'Element',nodes:[customer.children[1]]}
+];
+const explanations={
+ '*':'Selects only direct child elements, regardless of their names.',
+ 'node()':'Selects all direct child nodes, including elements, comments and whitespace text nodes. It does not select attributes.',
+ '@*':'Selects all attributes of the context element, not its children.',
+ 'text()':'Selects direct child text nodes. Max and Linz are inside their own elements, not direct text children of customer.',
+ 'comment()':'Selects only direct child comment nodes.'
+};
+const container=document.getElementById('nodes');
+for(const group of groups){const row=document.createElement('div');row.className='node';const mark=document.createElement('span');mark.className='mark';mark.setAttribute('aria-hidden','true');mark.textContent='✓';const content=document.createElement('div');const code=document.createElement('code');code.textContent=group.label;const type=document.createElement('div');type.className='type';type.textContent=group.type;content.append(code,type);row.append(mark,content);container.append(row);group.row=row;}
+function update(path){const result=doc.evaluate(path,customer,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);const selected=new Set();for(let i=0;i<result.snapshotLength;i++)selected.add(result.snapshotItem(i));for(const g of groups){const match=g.nodes.some(n=>selected.has(n));g.row.classList.toggle('match',match);g.row.setAttribute('aria-label',`${g.label}: ${match?'selected':'not selected'}`)}document.querySelectorAll('button[data-path]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.path===path)));document.getElementById('count').textContent=`${result.snapshotLength} ${result.snapshotLength===1?'node':'nodes'} selected`;document.getElementById('explanation').textContent=explanations[path];}
+document.querySelectorAll('button[data-path]').forEach(b=>b.addEventListener('click',()=>update(b.dataset.path)));update('*');
+</script></body></html>
