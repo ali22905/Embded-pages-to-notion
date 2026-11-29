@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive XML tree</title>
+<style>
+:root {color-scheme:light dark; --bg:#fff;--fg:#37352f;--muted:#777;--line:#dededb;--panel:#f7f7f5;--node:#f1f3f5;--stroke:#a0a6af;--blue:#2563eb;--green:#15803d}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--fg:#e8e8e8;--muted:#a6a6a6;--line:#383838;--panel:#252525;--node:#2c3036;--stroke:#747b87;--blue:#2563eb;--green:#15803d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}main{max-width:760px;margin:auto;padding:20px}h1{font-size:23px;margin:0 0 4px;line-height:1.3}p{margin:0 0 14px}.muted{color:var(--muted);font-size:13px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}label{display:block;font-weight:600;font-size:13px;margin-bottom:5px}select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--fg)}select:focus-visible, .node:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.tree{width:100%;height:auto;display:block;margin:10px 0}.edge{fill:none;stroke:var(--stroke);stroke-width:1.5;opacity:.65}.node{cursor:pointer;outline:none}.node rect{fill:var(--node);stroke:var(--stroke);stroke-width:1.1;transition:fill .15s,stroke .15s}.node text{fill:var(--fg);font-size:13px;font-weight:500;pointer-events:none}.node.selected rect{fill:var(--blue);stroke:var(--blue)}.node.related rect{fill:var(--green);stroke:var(--green)}.node.selected text,.node.related text{fill:white}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:5px 0 14px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--blue)}.dot.green{background:var(--green)}.result{background:var(--panel);border:1px solid var(--line);padding:12px 14px;border-radius:8px;min-height:77px}.result strong{display:block;margin-bottom:3px}.result p{margin:0}.result .muted{margin-top:5px}details{margin-top:14px;font-size:13px}summary{cursor:pointer;font-weight:600}pre{overflow:auto;background:var(--panel);padding:12px;border-radius:8px;font-size:12px;margin-bottom:0}@media(max-width:450px){main{padding:12px}.controls{gap:8px}h1{font-size:20px}.node text{font-size:14px}}
+</style>
+</head>
+<body><main>
+<h1>Interactive XML tree</h1>
+<p class="muted">Explore how XML nodes are related. Choose a node or click it in the diagram.</p>
+<div class="controls"><div><label for="selected">Selected node</label><select id="selected"></select></div><div><label for="relation">Relationship</label><select id="relation"><option value="parent">Parent</option><option value="child" selected>Child</option><option value="sibling">Sibling</option><option value="ancestor">Ancestor</option><option value="descendant">Descendant</option><option value="grandchild">Grandchild</option></select></div></div>
+<svg id="tree" class="tree" viewBox="0 0 520 360" role="group" aria-label="Interactive XML document tree"></svg>
+<div class="legend"><span><i class="dot"></i>Selected node</span><span><i class="dot green"></i>Matching nodes</span></div>
+<div class="result" aria-live="polite"><strong id="result-title">Result</strong><p id="result"></p><p class="muted" id="explanation"></p></div>
+<details><summary>View example XML</summary><pre>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;sales&gt;
+    &lt;customer custid="100"&gt;
+        &lt;name&gt;JOCKSPORTS&lt;/name&gt;
+        &lt;city&gt;BELMONT&lt;/city&gt;
+        &lt;ord ordid="606"&gt;
+            &lt;total&gt;3.4&lt;/total&gt;
+            &lt;item itemid="1"&gt;
+                &lt;qty&gt;1&lt;/qty&gt;
+            &lt;/item&gt;
+        &lt;/ord&gt;
+    &lt;/customer&gt;
+    &lt;product prodid="100860"/&gt;
+&lt;/sales&gt;</pre></details>
+<p class="muted" style="margin-top:14px;margin-bottom:0">Simplified teaching example based on UE4 sales.xml. Attributes and text nodes are omitted from this diagram; the document node is not an XML element.</p>
+</main><script>
+'use strict';
+const nodes = [
+ {id:'doc',label:'Document node',parent:null,x:260,y:23,w:145},
+ {id:'sales',label:'sales',parent:'doc',x:260,y:85},
+ {id:'customer',label:'customer',parent:'sales',x:170,y:147},
+ {id:'product',label:'product',parent:'sales',x:420,y:147},
+ {id:'name',label:'name',parent:'customer',x:58,y:209},
+ {id:'city',label:'city',parent:'customer',x:170,y:209},
+ {id:'ord',label:'ord',parent:'customer',x:290,y:209},
+ {id:'total',label:'total',parent:'ord',x:230,y:271},
+ {id:'item',label:'item',parent:'ord',x:350,y:271},
+ {id:'qty',label:'qty',parent:'item',x:350,y:333}
+];
+const byId = new Map(nodes.map(n=>[n.id,n]));
+const sel=document.getElementById('selected'), rel=document.getElementById('relation'), svg=document.getElementById('tree');
+const ns='http://www.w3.org/2000/svg';
+function el(tag,attrs){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;}
+for(const n of nodes){const o=document.createElement('option');o.value=n.id;o.textContent=n.label;sel.append(o);}
+sel.value='customer';
+for(const n of nodes){if(!n.parent)continue;const p=byId.get(n.parent),mid=(p.y+n.y)/2;svg.append(el('path',{class:'edge',d:`M${p.x} ${p.y+17} V${mid} H${n.x} V${n.y-17}`}));}
+const groups=new Map();
+for(const n of nodes){const w=n.w||100;const g=el('g',{class:'node',tabindex:'0',role:'button','aria-label':`Select ${n.label}`});g.append(el('rect',{x:n.x-w/2,y:n.y-17,width:w,height:34,rx:7}));const t=el('text',{x:n.x,y:n.y+4,'text-anchor':'middle'});t.textContent=n.label;g.append(t);function choose(){sel.value=n.id;update();}g.addEventListener('click',choose);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});svg.append(g);groups.set(n.id,g);}
+function ancestors(id){const out=[];let n=byId.get(id);while(n.parent){out.push(n.parent);n=byId.get(n.parent);}return out;}
+const descriptions={parent:'The node directly above the selected node.',child:'Nodes directly inside the selected node.',sibling:'Other nodes sharing the same parent.',ancestor:'The parent, grandparent, and all nodes further above.',descendant:'Children, grandchildren, and all nodes further below.',grandchild:'Children of the selected node’s children.'};
+function update(){const id=sel.value,r=rel.value,s=byId.get(id);const matches=nodes.filter(n=>{switch(r){case 'parent':return n.id===s.parent;case 'child':return n.parent===id;case 'sibling':return n.id!==id&&n.parent===s.parent;case 'ancestor':return ancestors(id).includes(n.id);case 'descendant':return ancestors(n.id).includes(id);case 'grandchild':return n.parent!==null&&byId.get(n.parent).parent===id;}});const ids=new Set(matches.map(n=>n.id));for(const [key,g] of groups){g.classList.toggle('selected',key===id);g.classList.toggle('related',ids.has(key));g.setAttribute('aria-pressed',String(key===id));}document.getElementById('result-title').textContent=`${rel.options[rel.selectedIndex].text} of ${s.label}`;document.getElementById('result').textContent=matches.length?matches.map(n=>n.label).join(', '):'No matching nodes';document.getElementById('explanation').textContent=descriptions[r];}
+sel.addEventListener('change',update);rel.addEventListener('change',update);update();
+</script></body></html>
